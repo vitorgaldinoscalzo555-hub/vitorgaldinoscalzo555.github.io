@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minhas Músicas</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #1b1b1b; color: #ddd; font: 13px Arial, Helvetica, sans-serif; }
+
+#topo { display: flex; align-items: center; gap: 18px; height: 58px; padding: 0 16px; background: linear-gradient(#444, #262626); border-bottom: 1px solid #000; box-shadow: inset 0 1px 0 #555; }
+.botoes { display: flex; align-items: center; gap: 6px; }
+.botoes button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid #111; background: linear-gradient(#5a5a5a, #2b2b2b); color: #eee; font-size: 12px; cursor: pointer; }
+.botoes button:hover { background: linear-gradient(#6a6a6a, #383838); }
+.botoes #tocar { width: 40px; height: 40px; font-size: 15px; color: #fff; border-color: #2f4a05; background: linear-gradient(#9acd32, #5d8a0c); }
+
+#agora { flex: 1; min-width: 0; text-align: center; }
+#agora b { display: block; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#nomeArtista { font-size: 11px; color: #9a9a9a; }
+.tempo { display: flex; align-items: center; gap: 8px; margin-top: 3px; font-size: 10px; color: #999; }
+.tempo input { flex: 1; }
+
+input[type=range] { -webkit-appearance: none; appearance: none; height: 12px; background: transparent; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; background: #0d0d0d; border: 1px solid #444; border-radius: 2px; }
+input[type=range]::-moz-range-track { height: 4px; background: #0d0d0d; border: 1px solid #444; border-radius: 2px; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 10px; margin-top: -3px; border-radius: 50%; background: #8fc31f; border: 1px solid #2f4a05; }
+input[type=range]::-moz-range-thumb { width: 10px; height: 10px; border-radius: 50%; background: #8fc31f; border: 1px solid #2f4a05; }
+
+#busca { width: 180px; padding: 5px 12px; background: #111; color: #ddd; border: 1px solid #000; border-radius: 12px; outline: none; }
+#busca:focus { border-color: #8fc31f; }
+
+.corpo { flex: 1; display: flex; min-height: 0; }
+#menu { width: 190px; overflow-y: auto; background: #121212; border-right: 1px solid #000; }
+#menu h4, #letraBox h4 { margin: 0; padding: 14px 14px 6px; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: #666; }
+#menu div { padding: 7px 14px; cursor: pointer; }
+#menu div:hover { background: #222; }
+#menu div.on { background: #2b2b2b; color: #8fc31f; }
+
+#centro { flex: 1; overflow: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { position: sticky; top: 0; padding: 6px 10px; text-align: left; font-size: 11px; color: #aaa; background: linear-gradient(#333, #222); border-bottom: 1px solid #000; }
+td { padding: 6px 10px; }
+tbody tr { cursor: pointer; }
+tbody tr:nth-child(even) { background: #202020; }
+tbody tr:hover { background: #2e2e2e; }
+tbody tr.on { background: #35500f; color: #fff; }
+
+#letraBox { width: 280px; overflow-y: auto; background: #151515; border-left: 1px solid #000; }
+#letra { padding: 0 14px 14px; white-space: pre-wrap; line-height: 1.5; font-size: 12px; }
+
+@media (max-width: 800px) { #menu { display: none; } #letraBox { width: 42%; } }
+@media (max-width: 600px) { #busca { width: 100px; } }
+</style>
+</head>
+<body>
+
+<div id="topo">
+  <div class="botoes">
+    <button id="anterior">|◀</button>
+    <button id="tocar">▶</button>
+    <button id="proxima">▶|</button>
+  </div>
+  <div id="agora">
+    <b id="nomeFaixa">Nenhuma faixa</b>
+    <span id="nomeArtista">&nbsp;</span>
+    <div class="tempo">
+      <span id="tempoAtual">0:00</span>
+      <input id="progresso" type="range" min="0" max="100" value="0" step="0.1">
+      <span id="tempoTotal">0:00</span>
+    </div>
+  </div>
+  <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8" style="width:80px">
+  <input id="busca" type="search" placeholder="Buscar">
+</div>
+
+<div class="corpo">
+  <div id="menu"></div>
+  <div id="centro">
+    <table>
+      <thead><tr><th style="width:50px">#</th><th>Faixa</th><th>Artista</th></tr></thead>
+      <tbody id="linhas"></tbody>
+    </table>
+  </div>
+  <div id="letraBox">
+    <h4>Letra</h4>
+    <div id="letra"></div>
+  </div>
+</div>
+
+<audio id="audio"></audio>
+
+<script src="musicas.js"></script>
+<script>
+const audio = document.getElementById('audio');
+const busca = document.getElementById('busca');
+const linhas = document.getElementById('linhas');
+const menu = document.getElementById('menu');
+const btnTocar = document.getElementById('tocar');
+const barra = document.getElementById('progresso');
+const letra = document.getElementById('letra');
+
+// as entradas sem nome ficam de fora
+const faixas = musicas
+  .filter(m => m.nome.trim() !== '')
+  .map(m => ({ ...m, nome: m.nome.trim(), autor: m.autor.trim() }));
+
+let atual = -1;
+let filtro = '';
+
+function sem(t) {
+  return t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function tempo(s) {
+  if (!isFinite(s)) return '0:00';
+  const m = Math.floor(s / 60);
+  const seg = Math.floor(s % 60);
+  return m + ':' + (seg < 10 ? '0' + seg : seg);
+}
+
+function montarMenu() {
+  const artistas = [...new Set(faixas.map(m => m.autor))].filter(a => a);
+  menu.innerHTML = '<h4>Biblioteca</h4>';
+  ['', ...artistas].forEach(a => {
+    const d = document.createElement('div');
+    d.textContent = a || 'Todas as músicas';
+    if (a === filtro) d.className = 'on';
+    d.onclick = () => { filtro = a; montarMenu(); montarLista(); };
+    menu.appendChild(d);
+  });
+}
+
+function montarLista() {
+  const q = sem(busca.value.trim());
+  linhas.innerHTML = '';
+  faixas.forEach((m, i) => {
+    if (filtro && m.autor !== filtro) return;
+    if (q && !sem(m.nome + ' ' + m.autor + ' ' + m.letra).includes(q)) return;
+    const tr = document.createElement('tr');
+    if (i === atual) tr.className = 'on';
+    tr.innerHTML = '<td></td><td></td><td></td>';
+    tr.children[0].textContent = m.id;
+    tr.children[1].textContent = m.nome;
+    tr.children[2].textContent = m.autor;
+    tr.onclick = () => tocar(i);
+    linhas.appendChild(tr);
+  });
+  if (!linhas.children.length) {
+    linhas.innerHTML = '<tr><td colspan="3">Nada encontrado.</td></tr>';
+  }
+}
+
+function tocar(i) {
+  const m = faixas[i];
+  if (!m) return;
+  atual = i;
+  audio.src = m.arquivo;
+  audio.play().catch(() => {});
+  document.getElementById('nomeFaixa').textContent = m.nome;
+  document.getElementById('nomeArtista').textContent = m.autor || '\u00A0';
+  letra.textContent = m.letra.split('\n').map(l => l.trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  letra.parentNode.scrollTop = 0;
+  montarLista();
+}
+
+function alternar() {
+  if (atual === -1) return tocar(0);
+  if (audio.paused) audio.play(); else audio.pause();
+}
+
+function proxima() {
+  if (faixas.length) tocar((atual + 1) % faixas.length);
+}
+
+function anterior() {
+  if (!faixas.length) return;
+  if (audio.currentTime > 3) { audio.currentTime = 0; return; }
+  tocar((atual - 1 + faixas.length) % faixas.length);
+}
+
+btnTocar.onclick = alternar;
+document.getElementById('proxima').onclick = proxima;
+document.getElementById('anterior').onclick = anterior;
+busca.oninput = montarLista;
+
+audio.onplay = () => btnTocar.textContent = '❚❚';
+audio.onpause = () => btnTocar.textContent = '▶';
+audio.onended = proxima;
+audio.onloadedmetadata = () => document.getElementById('tempoTotal').textContent = tempo(audio.duration);
+audio.ontimeupdate = () => {
+  document.getElementById('tempoAtual').textContent = tempo(audio.currentTime);
+  if (audio.duration) barra.value = audio.currentTime / audio.duration * 100;
+};
+audio.onerror = () => {
+  btnTocar.textContent = '▶';
+  document.getElementById('nomeArtista').textContent = 'arquivo não encontrado: ' + faixas[atual].arquivo;
+};
+
+barra.oninput = () => {
+  if (audio.duration) audio.currentTime = barra.value / 100 * audio.duration;
+};
+document.getElementById('volume').oninput = e => audio.volume = e.target.value;
+audio.volume = 0.8;
+
+document.onkeydown = e => {
+  if (e.code === 'Space' && document.activeElement !== busca) {
+    e.preventDefault();
+    alternar();
+  }
+};
+
+montarMenu();
+montarLista();
+</script>
+</body>
+</html>
